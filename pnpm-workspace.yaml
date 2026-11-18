@@ -1,0 +1,12 @@
+# Electron Forge packages node_modules as-is and doesn't follow pnpm's symlinks.
+nodeLinker: hoisted
+
+allowBuilds:
+  # Downloads the Electron binary.
+  electron: true
+  # Picks the 7-Zip binary used to build the Windows installer (pnpm make).
+  electron-winstaller: true
+
+minimumReleaseAgeExclude:
+  - electron@45.3.4
+  - lucide-react@1.75.0

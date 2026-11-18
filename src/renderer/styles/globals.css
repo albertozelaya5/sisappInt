@@ -1,0 +1,180 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens (shadcn/ui naming). Components only use these semantic names.
+ * Dark is the default theme; `.dark` is set on <html> by the theme hook.
+ */
+:root {
+  --background: oklch(0.985 0.002 265);
+  --foreground: oklch(0.2 0.012 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.012 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.012 265);
+  --muted: oklch(0.955 0.004 265);
+  --muted-foreground: oklch(0.46 0.014 265);
+  --accent: oklch(0.945 0.006 265);
+  --accent-foreground: oklch(0.2 0.012 265);
+  --primary: oklch(0.5 0.17 272);
+  --primary-foreground: oklch(0.985 0.004 272);
+  --secondary: oklch(0.94 0.005 265);
+  --secondary-foreground: oklch(0.24 0.014 265);
+  --success: oklch(0.52 0.12 158);
+  --warning: oklch(0.6 0.13 70);
+  --destructive: oklch(0.55 0.2 25);
+  --destructive-foreground: oklch(0.985 0.01 25);
+  --border: oklch(0.91 0.005 265);
+  --input: oklch(0.88 0.007 265);
+  --ring: oklch(0.5 0.17 272);
+  --sidebar: oklch(0.97 0.003 265);
+  --code: oklch(0.97 0.004 265);
+
+  --syntax-plain: oklch(0.3 0.015 265);
+  --syntax-comment: oklch(0.55 0.015 265);
+  --syntax-keyword: oklch(0.48 0.19 300);
+  --syntax-string: oklch(0.48 0.12 150);
+  --syntax-number: oklch(0.52 0.14 50);
+  --syntax-function: oklch(0.48 0.15 255);
+  --syntax-type: oklch(0.5 0.12 200);
+  --syntax-punctuation: oklch(0.45 0.012 265);
+
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: oklch(0.155 0.004 265);
+  --foreground: oklch(0.94 0.004 265);
+  --card: oklch(0.185 0.005 265);
+  --card-foreground: oklch(0.94 0.004 265);
+  --popover: oklch(0.205 0.006 265);
+  --popover-foreground: oklch(0.94 0.004 265);
+  --muted: oklch(0.225 0.006 265);
+  --muted-foreground: oklch(0.74 0.01 265);
+  --accent: oklch(0.245 0.008 265);
+  --accent-foreground: oklch(0.96 0.004 265);
+  --primary: oklch(0.72 0.13 272);
+  --primary-foreground: oklch(0.16 0.02 272);
+  --secondary: oklch(0.235 0.007 265);
+  --secondary-foreground: oklch(0.93 0.004 265);
+  --success: oklch(0.74 0.13 158);
+  --warning: oklch(0.8 0.13 75);
+  --destructive: oklch(0.68 0.18 25);
+  --destructive-foreground: oklch(0.98 0.01 25);
+  --border: oklch(0.265 0.007 265);
+  --input: oklch(0.31 0.009 265);
+  --ring: oklch(0.72 0.13 272);
+  --sidebar: oklch(0.135 0.004 265);
+  --code: oklch(0.13 0.005 265);
+
+  --syntax-plain: oklch(0.9 0.008 265);
+  --syntax-comment: oklch(0.62 0.012 265);
+  --syntax-keyword: oklch(0.76 0.13 305);
+  --syntax-string: oklch(0.8 0.12 150);
+  --syntax-number: oklch(0.8 0.12 55);
+  --syntax-function: oklch(0.78 0.11 250);
+  --syntax-type: oklch(0.8 0.1 200);
+  --syntax-punctuation: oklch(0.72 0.01 265);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-code: var(--code);
+
+  --radius-sm: calc(var(--radius) - 3px);
+  --radius-md: calc(var(--radius) - 1px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: 'Geist Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Cascadia Code', ui-monospace, Consolas, monospace;
+}
+
+@theme {
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-fade-in-up: fade-in-up 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-scale-in: scale-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-slide-in-right: slide-in-right 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes fade-in-up {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+  @keyframes scale-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes slide-in-right {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-size: 14px;
+  }
+
+  ::selection {
+    @apply bg-primary/30;
+  }
+
+  /* Quiet, thin scrollbars that match the theme. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      transition-duration: 1ms !important;
+    }
+  }
+}

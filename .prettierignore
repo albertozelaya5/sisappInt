@@ -1,0 +1,4 @@
+.vite
+out
+node_modules
+pnpm-lock.yaml
