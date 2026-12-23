@@ -4,7 +4,16 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import type { AiCompletionRequest, AiCompletionResult } from '@shared/contracts/ai';
-import { CLAUDE_CODE_MODELS, type ClaudeCodeModel } from '@shared/contracts/settings';
+/**
+ * Models included in a Claude subscription. Models that need extra usage credits
+ * (e.g. Opus on the Pro plan) are intentionally not offered.
+ */
+const CLAUDE_CODE_MODELS = ['sonnet', 'haiku'] as const;
+type ClaudeCodeModel = (typeof CLAUDE_CODE_MODELS)[number];
+
+function isClaudeCodeModel(value: string | undefined): value is ClaudeCodeModel {
+  return (CLAUDE_CODE_MODELS as readonly (string | undefined)[]).includes(value);
+}
 import {
   AiProviderError,
   type AiCompletionOptions,
@@ -14,7 +23,7 @@ import {
 
 const STATUS_TTL_MS = 60_000;
 const STATUS_TIMEOUT_MS = 20_000;
-const COMPLETION_TIMEOUT_MS = 180_000;
+const DEFAULT_COMPLETION_TIMEOUT_MS = 180_000;
 const MAX_OUTPUT_BYTES = 8 * 1024 * 1024;
 
 /**
@@ -217,6 +226,7 @@ export class ClaudeCodeProvider implements AiProvider {
   readonly description =
     'Uses the Claude Code CLI on this computer and your Claude plan. No API key or extra cost.';
   readonly models = CLAUDE_CODE_MODELS.map((id) => ({ id, ...MODEL_INFO[id] }));
+  readonly defaultModel: ClaudeCodeModel = 'sonnet';
 
   readonly #workdir: string;
   #cachedStatus: { status: AiProviderStatus; at: number } | null = null;
@@ -244,9 +254,7 @@ export class ClaudeCodeProvider implements AiProvider {
       throw new AiProviderError('Claude Code is not installed. Install it, then press Re-check.');
     }
 
-    const model = (CLAUDE_CODE_MODELS as readonly string[]).includes(options.model ?? '')
-      ? (options.model as ClaudeCodeModel)
-      : 'sonnet';
+    const model = isClaudeCodeModel(options.model) ? options.model : this.defaultModel;
 
     const args = [
       '-p',
@@ -265,7 +273,7 @@ export class ClaudeCodeProvider implements AiProvider {
     const result = await run(executable, args, {
       cwd: this.#ensureWorkdir(),
       input: buildPrompt(request.messages),
-      timeoutMs: COMPLETION_TIMEOUT_MS,
+      timeoutMs: options.timeoutMs ?? DEFAULT_COMPLETION_TIMEOUT_MS,
       signal: options.signal,
     });
 

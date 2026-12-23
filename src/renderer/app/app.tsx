@@ -12,8 +12,9 @@ import {
   ScreenAnalyzerPage,
   SystemDesignPage,
 } from '@renderer/pages/module-pages';
+import { VoicePage } from '@renderer/pages/voice-page';
 import { NotFoundPage } from '@renderer/pages/not-found-page';
-import { SessionDetailPage } from '@renderer/pages/session-detail-page';
+import { ConversationPage } from '@renderer/pages/conversation-page';
 import { SettingsPage } from '@renderer/pages/settings-page';
 
 // Hash routing: the packaged app is served from file://, where path-based URLs don't resolve.
@@ -28,8 +29,9 @@ const router = createHashRouter([
       { path: 'behavioral', element: <BehavioralPage /> },
       { path: 'system-design', element: <SystemDesignPage /> },
       { path: 'phone-screen', element: <PhoneScreenPage /> },
+      { path: 'voice', element: <VoicePage /> },
       { path: 'history', element: <HistoryPage /> },
-      { path: 'history/:sessionId', element: <SessionDetailPage /> },
+      { path: 'history/:conversationId', element: <ConversationPage /> },
       { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <NotFoundPage /> },
     ],

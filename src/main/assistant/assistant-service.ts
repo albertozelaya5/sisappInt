@@ -1,85 +1,94 @@
-import type { SendMessageInput, SendMessageOutput } from '@shared/contracts/sessions';
+import type { SendMessageInput, SendMessageOutput } from '@shared/contracts/conversations';
 import { AiProviderError } from '../ai/ai-provider';
+import { resolveCompletionTarget } from '../ai/resolve-completion-target';
 import type { AiProviderRegistry } from '../ai/ai-provider-registry';
-import type { SessionsRepository } from '../database/repositories/sessions-repository';
+import { NotFoundError } from '../database/errors';
+import type { AiProviderConfigsRepository } from '../database/repositories/ai-provider-configs-repository';
+import type { ConversationsRepository } from '../database/repositories/conversations-repository';
+import type { InterviewSessionsRepository } from '../database/repositories/interview-sessions-repository';
 import type { SettingsRepository } from '../database/repositories/settings-repository';
-import { buildSystemPrompt } from './module-prompts';
+import { buildSystemPrompt } from './prompt-templates';
 
 /** How many earlier messages are sent back to the model as context. */
 const CONTEXT_MESSAGES = 20;
 
-export class AssistantError extends Error {
-  readonly kind: 'not-found' | 'provider';
-
-  constructor(kind: AssistantError['kind'], message: string) {
+/** A provider problem the user can fix (not installed, signed out, usage limit…). */
+export class AssistantProviderError extends Error {
+  constructor(message: string) {
     super(message);
-    this.name = 'AssistantError';
-    this.kind = kind;
+    this.name = 'AssistantProviderError';
   }
+}
+
+interface AssistantDeps {
+  providers: AiProviderRegistry;
+  providerConfigs: AiProviderConfigsRepository;
+  conversations: ConversationsRepository;
+  interviewSessions: InterviewSessionsRepository;
+  settings: SettingsRepository;
 }
 
 /** Runs one conversational turn: context → provider → persisted exchange. */
 export class AssistantService {
-  readonly #providers: AiProviderRegistry;
-  readonly #sessions: SessionsRepository;
-  readonly #settings: SettingsRepository;
+  readonly #deps: AssistantDeps;
 
-  constructor(deps: {
-    providers: AiProviderRegistry;
-    sessions: SessionsRepository;
-    settings: SettingsRepository;
-  }) {
-    this.#providers = deps.providers;
-    this.#sessions = deps.sessions;
-    this.#settings = deps.settings;
+  constructor(deps: AssistantDeps) {
+    this.#deps = deps;
   }
 
   async send(input: SendMessageInput): Promise<SendMessageOutput> {
-    const settings = this.#settings.getAll();
-    const provider = this.#providers.get(settings.aiProviderId);
-    if (!provider) {
-      throw new AssistantError(
-        'provider',
-        'No AI provider is selected. Choose one in Settings → AI.',
-      );
-    }
+    const { providers, providerConfigs, conversations, interviewSessions, settings } = this.#deps;
 
-    // An existing session keeps its own module, whatever page the message came from.
+    const target = resolveCompletionTarget({
+      providerId: input.providerId,
+      providers,
+      providerConfigs,
+    });
+
+    // An existing conversation keeps its own module, whatever page the message came from.
     let module = input.module;
-    if (input.sessionId) {
-      const existing = this.#sessions.moduleOf(input.sessionId);
-      if (!existing) throw new AssistantError('not-found', 'That session no longer exists.');
+    if (input.conversationId) {
+      const existing = conversations.moduleOf(input.conversationId);
+      if (!existing) throw new NotFoundError('conversation');
       module = existing;
     }
+    if (input.interviewSessionId && !interviewSessions.exists(input.interviewSessionId)) {
+      throw new NotFoundError('practice session');
+    }
 
-    const status = await provider.getStatus();
-    if (status.state !== 'ready') throw new AssistantError('provider', status.detail);
-
-    const history = input.sessionId
-      ? this.#sessions.recentMessages(input.sessionId, CONTEXT_MESSAGES)
+    const status = await target.provider.getStatus();
+    if (status.state !== 'ready') throw new AssistantProviderError(status.detail);
+    const history = input.conversationId
+      ? conversations.recentMessages(input.conversationId, CONTEXT_MESSAGES)
       : [];
     const userCreatedAt = new Date().toISOString();
     const startedAt = performance.now();
 
     let reply;
     try {
-      reply = await provider.complete(
+      reply = await target.provider.complete(
         {
-          system: buildSystemPrompt(module, settings.displayName),
+          system: buildSystemPrompt(module, {
+            displayName: settings.getAll().displayName,
+            depth: input.coachDepth,
+            length: input.coachLength,
+          }),
           messages: [
             ...history.map(({ role, content }) => ({ role, content })),
             { role: 'user', content: input.content },
           ],
         },
-        { model: settings.claudeCodeModel },
+        { model: target.model.id, timeoutMs: target.config.timeoutSeconds * 1000 },
       );
     } catch (error) {
-      if (error instanceof AiProviderError) throw new AssistantError('provider', error.message);
+      if (error instanceof AiProviderError) throw new AssistantProviderError(error.message);
       throw error;
     }
 
-    return this.#sessions.appendExchange({
-      sessionId: input.sessionId,
+    // Only persisted once the reply arrived, so a failed send leaves no half-written turn.
+    return conversations.appendExchange({
+      conversationId: input.conversationId,
+      interviewSessionId: input.conversationId ? undefined : input.interviewSessionId,
       module,
       user: {
         content: input.content,

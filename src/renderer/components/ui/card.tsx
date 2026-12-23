@@ -4,7 +4,12 @@ import { cn } from '@renderer/lib/utils';
 export function Card({ className, ...props }: ComponentProps<'section'>) {
   return (
     <section
-      className={cn('flex flex-col rounded-xl border bg-card text-card-foreground', className)}
+      // min-w-0: as a grid/flex item, a card must never grow past its track to fit
+      // long single-line content (truncated titles, previews).
+      className={cn(
+        'flex min-w-0 flex-col rounded-xl border bg-card text-card-foreground',
+        className,
+      )}
       {...props}
     />
   );

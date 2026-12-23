@@ -1,26 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Check } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { ErrorState } from '@renderer/components/error-state';
+import { z } from 'zod';
+import { CheckboxField, FormCard } from '@renderer/components/form-card';
 import { Badge } from '@renderer/components/ui/badge';
-import { Button } from '@renderer/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@renderer/components/ui/card';
-import { FieldError, Label } from '@renderer/components/ui/label';
+import { Input } from '@renderer/components/ui/input';
+import { FieldError, FieldHint, Label } from '@renderer/components/ui/label';
+import { useUpdateProviderConfig } from '@renderer/features/providers/providers-queries';
 import { cn } from '@renderer/lib/utils';
-import type { AiProviderDescriptor } from '@shared/contracts/ai';
-import { appSettingsSchema, type AppSettings } from '@shared/contracts/settings';
-import { useUpdateSettings } from '../settings-queries';
-
-const aiSchema = appSettingsSchema.pick({ aiProviderId: true, claudeCodeModel: true });
-type AiValues = Pick<AppSettings, 'aiProviderId' | 'claudeCodeModel'>;
+import { useAiProviderStore } from '@renderer/stores/ai-provider-store';
+import { aiProviderConfigSchema, type AiProviderDescriptor } from '@shared/contracts/ai';
 
 const STATE_LABEL: Record<AiProviderDescriptor['state'], string> = {
   ready: 'Ready',
@@ -28,11 +24,6 @@ const STATE_LABEL: Record<AiProviderDescriptor['state'], string> = {
   'not-installed': 'Not installed',
   error: 'Error',
 };
-
-interface AiSettingsFormProps {
-  settings: AppSettings;
-  providers: AiProviderDescriptor[];
-}
 
 function OptionCard({
   checked,
@@ -44,7 +35,7 @@ function OptionCard({
   return (
     <label
       className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-lg border p-3.5 transition-colors hover:bg-accent/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+        'flex items-start gap-3 rounded-lg border p-3.5 transition-colors hover:bg-accent/40 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
         checked && 'border-primary/60 bg-primary/5',
       )}
     >
@@ -60,110 +51,159 @@ function OptionCard({
   );
 }
 
-export function AiSettingsForm({ settings, providers }: AiSettingsFormProps) {
-  const updateSettings = useUpdateSettings();
+/** Which provider answers: client state in the ai-provider store, applied immediately. */
+export function ProviderPicker({ providers }: { providers: AiProviderDescriptor[] }) {
+  const selectedProviderId = useAiProviderStore((state) => state.selectedProviderId);
+  const selectProvider = useAiProviderStore((state) => state.selectProvider);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div>
+          <CardTitle>Provider</CardTitle>
+          <CardDescription>
+            No API keys: sisappInt uses tools you already have on this computer.
+          </CardDescription>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <fieldset className="grid gap-2">
+          <legend className="sr-only">AI provider</legend>
+          {providers.map((provider) => (
+            <OptionCard
+              key={provider.id}
+              name="provider"
+              value={provider.id}
+              checked={selectedProviderId === provider.id}
+              onChange={() => {
+                selectProvider(provider.id);
+              }}
+              title={provider.label}
+              description={provider.description}
+              badge={
+                <Badge variant={provider.state === 'ready' ? 'success' : 'warning'}>
+                  {STATE_LABEL[provider.state]}
+                </Badge>
+              }
+            />
+          ))}
+        </fieldset>
+      </CardContent>
+    </Card>
+  );
+}
+
+const configFormSchema = aiProviderConfigSchema
+  .pick({ timeoutSeconds: true, enabled: true })
+  .extend({
+    model: z.string().min(1),
+    apiKey: z.string().max(500).optional(),
+    baseUrl: z.string().max(500).optional(),
+  });
+type ConfigFormValues = z.infer<typeof configFormSchema>;
+
+/** Per-provider options stored in the `ai_provider_configs` table. */
+export function ProviderConfigForm({ provider }: { provider: AiProviderDescriptor }) {
+  const update = useUpdateProviderConfig();
   const {
     register,
     control,
     handleSubmit,
     reset,
     formState: { errors, isDirty, isSubmitting },
-  } = useForm<AiValues>({
-    resolver: zodResolver(aiSchema),
-    defaultValues: {
-      aiProviderId: settings.aiProviderId,
-      claudeCodeModel: settings.claudeCodeModel,
+  } = useForm<ConfigFormValues>({
+    resolver: zodResolver(configFormSchema),
+    values: {
+      model: provider.config.model ?? provider.defaultModel,
+      timeoutSeconds: provider.config.timeoutSeconds,
+      enabled: provider.config.enabled,
+      apiKey: '',
+      baseUrl: provider.config.baseUrl ?? '',
     },
   });
-  const providerId = useWatch({ control, name: 'aiProviderId' });
-  const model = useWatch({ control, name: 'claudeCodeModel' });
-  const claudeCode = providers.find((provider) => provider.id === 'claude-code');
+  const model = useWatch({ control, name: 'model' });
 
   const onSubmit = handleSubmit(async (values) => {
-    const saved = await updateSettings.mutateAsync(values);
-    reset({ aiProviderId: saved.aiProviderId, claudeCodeModel: saved.claudeCodeModel });
+    await update.mutateAsync({ providerId: provider.id, ...values });
   });
 
   return (
-    <form
-      noValidate
+    <FormCard
+      title={`${provider.label.split(' (')[0] ?? provider.label} settings`}
+      description="Saved in the local database for this provider."
       onSubmit={(event) => {
         onSubmit(event).catch(() => undefined);
       }}
+      onDiscard={() => {
+        reset();
+      }}
+      isDirty={isDirty}
+      isSubmitting={isSubmitting}
+      saved={update.isSuccess}
     >
-      <Card>
-        <CardHeader>
-          <div>
-            <CardTitle>Provider and model</CardTitle>
-            <CardDescription>
-              No API keys: Interview Copilot uses tools you already have on this computer.
-            </CardDescription>
-          </div>
-        </CardHeader>
-        <CardContent className="grid gap-6">
-          <fieldset className="grid gap-2">
-            <legend className="mb-2 text-sm font-medium">Provider</legend>
-            {providers.map((provider) => (
+      {provider.models.length > 1 && (
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 text-sm font-medium">Model</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {provider.models.map((option) => (
               <OptionCard
-                key={provider.id}
-                value={provider.id}
-                checked={providerId === provider.id}
-                title={provider.label}
-                description={provider.description}
-                badge={
-                  <Badge variant={provider.state === 'ready' ? 'success' : 'warning'}>
-                    {STATE_LABEL[provider.state]}
-                  </Badge>
-                }
-                {...register('aiProviderId')}
+                key={option.id}
+                value={option.id}
+                checked={model === option.id}
+                title={option.label}
+                description={option.description}
+                {...register('model')}
               />
             ))}
-            <FieldError>{errors.aiProviderId?.message}</FieldError>
-          </fieldset>
-
-          {providerId === 'claude-code' && claudeCode && (
-            <fieldset className="grid gap-2">
-              <legend className="mb-2 text-sm font-medium">Claude model</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {claudeCode.models.map((option) => (
-                  <OptionCard
-                    key={option.id}
-                    value={option.id}
-                    checked={model === option.id}
-                    title={option.label}
-                    description={option.description}
-                    {...register('claudeCodeModel')}
-                  />
-                ))}
-              </div>
-              <Label className="mt-1 text-xs font-normal text-muted-foreground">
-                Only models included in your Claude plan are offered, so there are no extra charges.
-              </Label>
-            </fieldset>
+          </div>
+          {provider.id === 'claude-code' && (
+            <FieldHint>Only models included in your Claude plan are offered.</FieldHint>
           )}
-
-          {updateSettings.isError && <ErrorState error={updateSettings.error} title="Not saved" />}
-        </CardContent>
-        <CardFooter className="justify-end">
-          {updateSettings.isSuccess && !isDirty && (
-            <span className="mr-auto inline-flex items-center gap-1.5 text-sm text-success">
-              <Check className="size-4" aria-hidden /> Saved
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            disabled={!isDirty || isSubmitting}
-            onClick={() => {
-              reset();
-            }}
-          >
-            Discard
-          </Button>
-          <Button type="submit" disabled={!isDirty || isSubmitting}>
-            {isSubmitting ? 'Saving…' : 'Save changes'}
-          </Button>
-        </CardFooter>
-      </Card>
-    </form>
+        </fieldset>
+      )}
+      <div className="grid max-w-xs gap-2">
+        <Label htmlFor="provider-timeout">Timeout (seconds)</Label>
+        <Input
+          id="provider-timeout"
+          type="number"
+          min={10}
+          max={600}
+          aria-invalid={errors.timeoutSeconds ? true : undefined}
+          {...register('timeoutSeconds', { valueAsNumber: true })}
+        />
+        <FieldError>{errors.timeoutSeconds?.message}</FieldError>
+        <FieldHint>How long to wait for a reply before giving up.</FieldHint>
+      </div>
+      <CheckboxField
+        label="Enabled"
+        description="When off, the assistant won’t use this provider."
+        {...register('enabled')}
+      />
+      {provider.id !== 'claude-code' && provider.id !== 'echo' && (
+        <>
+          <div className="grid max-w-xs gap-2">
+            <Label htmlFor="provider-api-key">API key</Label>
+            <Input
+              id="provider-api-key"
+              type="password"
+              placeholder={
+                provider.config.hasApiKey ? 'Saved — leave empty to keep it' : 'Enter the API key'
+              }
+              {...register('apiKey')}
+            />
+            <FieldHint>Stored in this app’s local database — never sent anywhere else.</FieldHint>
+          </div>
+          <div className="grid max-w-xs gap-2">
+            <Label htmlFor="provider-base-url">Base URL (optional)</Label>
+            <Input
+              id="provider-base-url"
+              type="url"
+              placeholder="Use the provider default"
+              {...register('baseUrl')}
+            />
+          </div>
+        </>
+      )}
+    </FormCard>
   );
 }

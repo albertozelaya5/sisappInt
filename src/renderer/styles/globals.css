@@ -2,6 +2,92 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* El fondo sigue sincronizado con el tema: `body` aplica `bg-background` (más abajo); el
+   color fijo oscuro quedó obsoleto y rompía el modo claro. */
+
+/* Asegura que los elementos interactivos sean clickeables */
+button,
+a,
+input,
+[role='button'] {
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * Frameless, transparent window.
+ * In a layer so Tailwind utilities (pointer-events-none, disabled:…) still win.
+ */
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: auto;
+  }
+
+  /*
+   * Only the document root is transparent. The body keeps the theme's `bg-background`
+   * (set below), otherwise the desktop shows through the page and light-theme text
+   * (dark on a transparent area) becomes unreadable.
+   */
+  html {
+    background-color: transparent;
+  }
+
+  /* The whole window drags from its background... */
+  #root {
+    -webkit-app-region: drag;
+  }
+
+  /*
+   * The pointer never changes: no hand over links/buttons, no I-beam over
+   * selectable text, no resize arrows — the same arrow everywhere.
+   */
+  * {
+    cursor: default !important;
+  }
+
+  /*
+   * ...but in a drag region the OS takes the click, so anything interactive must opt out.
+   * Radix portals (menus, dialogs, tooltips) render outside the components that open them, so they are listed too.
+   */
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [contenteditable],
+  [tabindex],
+  [role='button'],
+  [role='link'],
+  [role='tab'],
+  [role='menu'],
+  [role='menuitem'],
+  [role='menuitemcheckbox'],
+  [role='menuitemradio'],
+  [role='option'],
+  [role='listbox'],
+  [role='combobox'],
+  [role='checkbox'],
+  [role='radio'],
+  [role='switch'],
+  [role='slider'],
+  [role='dialog'],
+  [role='alertdialog'],
+  [role='tooltip'],
+  [data-radix-popper-content-wrapper],
+  .no-drag,
+  [data-no-drag] {
+    -webkit-app-region: no-drag;
+    pointer-events: auto;
+  }
+}
+
 /*
  * Design tokens (shadcn/ui naming). Components only use these semantic names.
  * Dark is the default theme; `.dark` is set on <html> by the theme hook.
@@ -169,6 +255,15 @@
     scrollbar-color: var(--input) transparent;
   }
 
+  /* "Reduce motion" app preference. */
+  .reduce-motion *,
+  .reduce-motion *::before,
+  .reduce-motion *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -176,5 +271,24 @@
       animation-duration: 1ms !important;
       transition-duration: 1ms !important;
     }
+  }
+}
+
+/*
+ * While composing (typing) in a field, the caret should stay the typing caret:
+ * interactive elements under the cursor must not flip to `pointer` (or anything
+ * else) — matters for screen recording. Chromium 105+ (Electron 45): `:has`.
+ */
+body:has(input:focus-within),
+body:has(textarea:focus-within),
+body:has(select:focus-within) {
+  button,
+  a,
+  select,
+  [role='button'],
+  [role='link'],
+  [role='menuitem'],
+  [role='tab'] {
+    cursor: default;
   }
 }

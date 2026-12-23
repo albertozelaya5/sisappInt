@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Link } from 'react-router';
 import { MODULE_ICONS } from '@renderer/features/modules/module-icons';
-import { useUsageStats } from '@renderer/features/sessions/sessions-queries';
+import { useUsageStats } from '@renderer/features/system/system-queries';
 import { pluralize } from '@renderer/lib/format';
 import { MODULES, PRACTICE_MODULE_IDS } from '@shared/contracts/modules';
 
@@ -17,7 +17,7 @@ export function ModuleQuickAccess() {
         {PRACTICE_MODULE_IDS.map((id) => {
           const module = MODULES[id];
           const Icon = MODULE_ICONS[id];
-          const count = stats.data?.sessionsByModule[id] ?? 0;
+          const count = stats.data?.conversationsByModule[id] ?? 0;
           return (
             <Link
               key={id}
@@ -40,7 +40,7 @@ export function ModuleQuickAccess() {
                 </p>
               </div>
               <p className="mt-auto text-xs text-muted-foreground tabular-nums">
-                {count === 0 ? 'Not started' : pluralize(count, 'session')}
+                {count === 0 ? 'Not started' : pluralize(count, 'conversation')}
               </p>
             </Link>
           );

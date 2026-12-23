@@ -14,6 +14,7 @@ export interface AiProviderStatus {
 
 export interface AiCompletionOptions {
   model?: string;
+  timeoutMs?: number;
   signal?: AbortSignal;
 }
 
@@ -35,6 +36,8 @@ export interface AiProvider {
   readonly kind: AiProviderDescriptor['kind'];
   readonly description: string;
   readonly models: readonly AiModelOption[];
+  /** Used when the provider's config has no model. Must be one of `models`. */
+  readonly defaultModel: string;
   /** Cached by the provider; `refresh` forces a new check. */
   getStatus(refresh?: boolean): Promise<AiProviderStatus>;
   complete(

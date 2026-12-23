@@ -9,6 +9,7 @@ export class EchoProvider implements AiProvider {
   readonly description =
     'Repeats your last message. Useful to test the app without using your plan.';
   readonly models = [{ id: 'echo-1', label: 'Echo', description: 'No AI involved.' }];
+  readonly defaultModel = 'echo-1';
 
   getStatus(): Promise<AiProviderStatus> {
     return Promise.resolve({ state: 'ready', detail: 'Always available. Not a real AI.' });

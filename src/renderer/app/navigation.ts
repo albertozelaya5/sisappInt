@@ -1,4 +1,4 @@
-import { History, LayoutDashboard, Settings, type LucideIcon } from 'lucide-react';
+import { History, LayoutDashboard, Mic, Settings, type LucideIcon } from 'lucide-react';
 import { MODULE_ICONS } from '@renderer/features/modules/module-icons';
 import { MODULES, PRACTICE_MODULE_IDS, type ModuleId } from '@shared/contracts/modules';
 
@@ -21,11 +21,14 @@ export const NAV_GROUPS: NavGroup[] = [
   { label: null, items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
   {
     label: 'Practice',
-    items: PRACTICE_MODULE_IDS.map((id) => ({
-      to: MODULES[id].path,
-      label: MODULES[id].label,
-      icon: MODULE_ICONS[id],
-    })),
+    items: [
+      ...PRACTICE_MODULE_IDS.map((id) => ({
+        to: MODULES[id].path,
+        label: MODULES[id].label,
+        icon: MODULE_ICONS[id],
+      })),
+      { to: '/voice', label: 'Voice', icon: Mic },
+    ],
   },
   { label: 'Library', items: [{ to: '/history', label: 'Interview History', icon: History }] },
 ];

@@ -9,6 +9,9 @@ import {
 } from '@shared/ipc/contracts';
 import type { IpcErrorCode, IpcResult } from '@shared/ipc/result';
 import { isTrustedRendererUrl } from '../desktop/security';
+import { toIpcError } from './error-mapping';
+
+export { IpcHandlerError } from './error-mapping';
 
 export type IpcHandler<C extends IpcChannel> = (
   input: IpcParsedInput<C>,
@@ -16,17 +19,6 @@ export type IpcHandler<C extends IpcChannel> = (
 
 /** Exhaustive: adding a channel to the contracts without a handler is a type error. */
 export type IpcHandlers = { [C in IpcChannel]: IpcHandler<C> };
-
-/** Throw from a handler to send a specific, user-safe error to the renderer. */
-export class IpcHandlerError extends Error {
-  readonly code: IpcErrorCode;
-
-  constructor(code: IpcErrorCode, message: string) {
-    super(message);
-    this.name = 'IpcHandlerError';
-    this.code = code;
-  }
-}
 
 function failure(code: IpcErrorCode, message: string, issues?: string[]): IpcResult<never> {
   return { ok: false, error: issues ? { code, message, issues } : { code, message } };
@@ -69,7 +61,13 @@ async function dispatch<C extends IpcChannel>(
     // Guards the contract in the other direction: a handler can't leak extra fields.
     return { ok: true, data: contract.output.parse(output) as IpcOutput<C> };
   } catch (error) {
-    if (error instanceof IpcHandlerError) return failure(error.code, error.message);
+    const known = toIpcError(error);
+    if (known) {
+      if (known.code === 'DATABASE_ERROR' || known.code === 'DATABASE_BUSY') {
+        console.error(`[ipc] "${channel}" database error`, error);
+      }
+      return { ok: false, error: known };
+    }
     console.error(`[ipc] "${channel}" failed`, error);
     return failure('INTERNAL_ERROR', 'Something went wrong while handling the request.');
   }

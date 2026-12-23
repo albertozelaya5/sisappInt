@@ -1,12 +1,13 @@
+import { useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSettings } from '@renderer/features/settings/settings-queries';
 import { invoke } from '@renderer/lib/ipc-client';
-
-export const providerKeys = { all: ['ai', 'providers'] as const };
+import { invalidationGroups, queryKeys } from '@renderer/lib/query-keys';
+import { useAiProviderStore } from '@renderer/stores/ai-provider-store';
+import type { UpdateAiProviderConfigInput } from '@shared/contracts/ai';
 
 export function useAiProviders() {
   return useQuery({
-    queryKey: providerKeys.all,
+    queryKey: queryKeys.providers,
     queryFn: () => invoke('ai:list-providers'),
     staleTime: 60_000,
   });
@@ -17,26 +18,62 @@ export function useRecheckProviders() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => invoke('ai:list-providers', { refresh: true }),
+    meta: { errorMessage: 'Could not check providers' },
     onSuccess: (providers) => {
-      queryClient.setQueryData(providerKeys.all, providers);
+      queryClient.setQueryData(queryKeys.providers, providers);
     },
   });
 }
 
-/** The provider selected in settings, with its live status and chosen model. */
+export function useUpdateProviderConfig() {
+  return useMutation({
+    mutationFn: (input: UpdateAiProviderConfigInput) => invoke('ai:update-config', input),
+    meta: {
+      invalidates: invalidationGroups.providers,
+      successMessage: 'Provider settings saved',
+      errorMessage: 'Provider settings not saved',
+    },
+  });
+}
+
+/**
+ * The provider selected in the ai-provider store, combined with its live status and
+ * stored config. Falls back to the first provider if the stored id no longer exists.
+ */
 export function useActiveProvider() {
-  const settings = useSettings();
+  const selectedProviderId = useAiProviderStore((state) => state.selectedProviderId);
   const providers = useAiProviders();
-  const provider = providers.data?.find((item) => item.id === settings.data?.aiProviderId);
-  const modelId =
-    provider?.id === 'claude-code' ? settings.data?.claudeCodeModel : provider?.models[0]?.id;
+  const provider =
+    providers.data?.find((item) => item.id === selectedProviderId) ?? providers.data?.[0];
+  const modelId = provider?.config.model ?? provider?.defaultModel;
   const model = provider?.models.find((item) => item.id === modelId);
 
   return {
     provider,
     model,
-    isPending: settings.isPending || providers.isPending,
-    error: settings.error ?? providers.error,
-    isReady: provider?.state === 'ready',
+    isPending: providers.isPending,
+    error: providers.error,
+    isReady: provider?.state === 'ready' && provider.config.enabled,
   };
+}
+
+/**
+ * Once per launch, keep a usable provider selected. A stored choice such as a cloud
+ * provider with no API key would otherwise leave the assistant disconnected even though
+ * a local provider (Claude Code, Echo) is ready.
+ */
+export function useEnsureUsableProvider(): void {
+  const selectedProviderId = useAiProviderStore((state) => state.selectedProviderId);
+  const selectProvider = useAiProviderStore((state) => state.selectProvider);
+  const providers = useAiProviders();
+  const checkedRef = useRef(false);
+
+  useEffect(() => {
+    if (checkedRef.current || !providers.data || providers.data.length === 0) return;
+    checkedRef.current = true;
+    const selected = providers.data.find((item) => item.id === selectedProviderId);
+    if (selected?.state === 'ready' && selected.config.enabled) return;
+    const usable = providers.data.find((item) => item.state === 'ready' && item.config.enabled);
+    if (usable) selectProvider(usable.id);
+  }, [providers.data, selectedProviderId, selectProvider]);
 }

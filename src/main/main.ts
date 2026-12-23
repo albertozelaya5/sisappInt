@@ -1,15 +1,12 @@
 import path from 'node:path';
 import { app, BrowserWindow, dialog, session } from 'electron';
 import started from 'electron-squirrel-startup';
-import { createAiProviderRegistry } from './ai/ai-provider-registry';
-import { AssistantService } from './assistant/assistant-service';
 import { openDatabase, type DatabaseHandle } from './database/database';
-import { SessionsRepository } from './database/repositories/sessions-repository';
-import { SettingsRepository } from './database/repositories/settings-repository';
 import { createMainWindow } from './desktop/main-window';
 import { applySessionSecurity, hardenWebContents } from './desktop/security';
 import { createIpcHandlers } from './ipc/handlers';
 import { registerIpcHandlers } from './ipc/register-ipc';
+import { createMainServices } from './services';
 
 let database: DatabaseHandle | null = null;
 let mainWindow: BrowserWindow | null = null;
@@ -27,16 +24,13 @@ async function bootstrap(): Promise<void> {
   applySessionSecurity(session.defaultSession);
 
   const userData = app.getPath('userData');
-  database = openDatabase(path.join(userData, 'interview-copilot.db'));
+  database = openDatabase(path.join(userData, 'sisappInt.db'));
 
-  const settings = new SettingsRepository(database.db);
-  const sessions = new SessionsRepository(database.db);
-  const aiProviders = createAiProviderRegistry({
+  const services = createMainServices(database, {
     claudeCodeWorkdir: path.join(userData, 'claude-code-workdir'),
+    voiceDataDir: path.join(userData, 'voice'),
   });
-  const assistant = new AssistantService({ providers: aiProviders, sessions, settings });
-
-  registerIpcHandlers(createIpcHandlers({ database, settings, sessions, aiProviders, assistant }));
+  registerIpcHandlers(createIpcHandlers(services));
 
   openMainWindow();
 
@@ -74,7 +68,7 @@ function start(): void {
   bootstrap().catch((error: unknown) => {
     console.error('[main] failed to start', error);
     dialog.showErrorBox(
-      'Interview Copilot could not start',
+      'sisappInt could not start',
       error instanceof Error ? error.message : String(error),
     );
     app.exit(1);

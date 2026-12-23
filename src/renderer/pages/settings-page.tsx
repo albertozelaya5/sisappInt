@@ -7,40 +7,99 @@ import { LoadingIndicator } from '@renderer/components/loading-indicator';
 import { Card, CardContent, CardHeader, CardTitle } from '@renderer/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@renderer/components/ui/tabs';
 import { ProviderStatusCard } from '@renderer/features/providers/components/provider-status-card';
-import { useAiProviders } from '@renderer/features/providers/providers-queries';
-import { AiSettingsForm } from '@renderer/features/settings/components/ai-settings-form';
+import { useActiveProvider, useAiProviders } from '@renderer/features/providers/providers-queries';
+import {
+  ProviderConfigForm,
+  ProviderPicker,
+} from '@renderer/features/settings/components/ai-settings-form';
 import { GeneralSettingsForm } from '@renderer/features/settings/components/general-settings-form';
+import {
+  AppPreferencesForm,
+  OverlayPreferencesForm,
+} from '@renderer/features/settings/components/preferences-forms';
+import { ScreenCaptureForm } from '@renderer/features/settings/components/screen-capture-form';
+import { VoiceSettingsForm } from '@renderer/features/settings/components/voice-settings-form';
 import { useSettings } from '@renderer/features/settings/settings-queries';
+import { useVoiceConfig } from '@renderer/features/voice/voice-queries';
 import { RuntimeCard } from '@renderer/features/system/components/runtime-card';
 
-const TABS = ['general', 'ai', 'about'] as const;
+const TABS = ['general', 'ai', 'voice', 'preferences', 'about'] as const;
 type Tab = (typeof TABS)[number];
 
 function isTab(value: string | null): value is Tab {
   return (TABS as readonly (string | null)[]).includes(value);
 }
 
-export function SettingsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab');
-  const tab: Tab = isTab(tabParam) ? tabParam : 'general';
-  const settings = useSettings();
-  const providers = useAiProviders();
-
-  const loading = (
+function SectionLoading() {
+  return (
     <Card>
       <CardContent className="py-5">
         <LoadingIndicator variant="skeleton" rows={5} label="Loading settings" />
       </CardContent>
     </Card>
   );
+}
+
+function GeneralTab() {
+  const settings = useSettings();
+  if (settings.error) {
+    return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />;
+  }
+  if (!settings.data) return <SectionLoading />;
+  return (
+    <div className="grid max-w-2xl gap-5">
+      <GeneralSettingsForm settings={settings.data} />
+      <ScreenCaptureForm preferences={settings.data.screenCapture} />
+    </div>
+  );
+}
+
+function AiTab() {
+  const providers = useAiProviders();
+  const { provider } = useActiveProvider();
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid min-w-0 gap-5">
+        {providers.error ? (
+          <ErrorState error={providers.error} onRetry={() => void providers.refetch()} />
+        ) : providers.data ? (
+          <>
+            <ProviderPicker providers={providers.data} />
+            {provider && <ProviderConfigForm key={provider.id} provider={provider} />}
+          </>
+        ) : (
+          <SectionLoading />
+        )}
+      </div>
+      <ProviderStatusCard showSettingsLink={false} />
+    </div>
+  );
+}
+
+function VoiceTab() {
+  const config = useVoiceConfig();
+  if (config.error) {
+    return <ErrorState error={config.error} onRetry={() => void config.refetch()} />;
+  }
+  if (!config.data) return <SectionLoading />;
+  return (
+    <div className="grid max-w-2xl gap-5">
+      <VoiceSettingsForm config={config.data} />
+    </div>
+  );
+}
+
+export function SettingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const tab: Tab = isTab(tabParam) ? tabParam : 'general';
 
   return (
     <>
       <Header
         icon={Settings}
         title="Settings"
-        description="Preferences are stored locally in SQLite."
+        description="Account-wide settings are stored in SQLite; display preferences on this device."
       />
       <Tabs
         value={tab}
@@ -51,35 +110,27 @@ export function SettingsPage() {
         <TabsList>
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="ai">AI</TabsTrigger>
+          <TabsTrigger value="voice">Voice</TabsTrigger>
+          <TabsTrigger value="preferences">Preferences</TabsTrigger>
           <TabsTrigger value="about">About</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="general" className="max-w-2xl">
-          {settings.error ? (
-            <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />
-          ) : settings.data ? (
-            <GeneralSettingsForm settings={settings.data} />
-          ) : (
-            loading
-          )}
+        <TabsContent value="general">
+          <GeneralTab />
         </TabsContent>
 
         <TabsContent value="ai">
-          <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-            {settings.error || providers.error ? (
-              <ErrorState
-                error={settings.error ?? providers.error}
-                onRetry={() => {
-                  void settings.refetch();
-                  void providers.refetch();
-                }}
-              />
-            ) : settings.data && providers.data ? (
-              <AiSettingsForm settings={settings.data} providers={providers.data} />
-            ) : (
-              loading
-            )}
-            <ProviderStatusCard showSettingsLink={false} />
+          <AiTab />
+        </TabsContent>
+
+        <TabsContent value="voice">
+          <VoiceTab />
+        </TabsContent>
+
+        <TabsContent value="preferences">
+          <div className="grid max-w-3xl gap-5">
+            <AppPreferencesForm />
+            <OverlayPreferencesForm />
           </div>
         </TabsContent>
 

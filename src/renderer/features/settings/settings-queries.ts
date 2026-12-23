@@ -1,24 +1,37 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invoke } from '@renderer/lib/ipc-client';
-import type { UpdateSettingsInput } from '@shared/contracts/settings';
-
-export const settingsKeys = {
-  all: ['settings'] as const,
-};
+import { invalidationGroups, queryKeys } from '@renderer/lib/query-keys';
+import type { AppSettings, UpdateSettingsInput } from '@shared/contracts/settings';
 
 export function useSettings() {
-  return useQuery({
-    queryKey: settingsKeys.all,
-    queryFn: () => invoke('settings:get'),
-  });
+  return useQuery({ queryKey: queryKeys.settings, queryFn: () => invoke('settings:get') });
 }
 
-export function useUpdateSettings() {
+/**
+ * Optimistic: the change shows immediately (e.g. theme) and is rolled back if the main
+ * process rejects it.
+ */
+export function useUpdateSettings(options: { successMessage?: string } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (patch: UpdateSettingsInput) => invoke('settings:update', patch),
+    meta: {
+      invalidates: invalidationGroups.settings,
+      errorMessage: 'Settings not saved',
+      ...(options.successMessage ? { successMessage: options.successMessage } : {}),
+    },
+    onMutate: async (patch) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.settings });
+      const previous = queryClient.getQueryData<AppSettings>(queryKeys.settings);
+      if (previous)
+        queryClient.setQueryData<AppSettings>(queryKeys.settings, { ...previous, ...patch });
+      return { previous };
+    },
+    onError: (_error, _patch, context) => {
+      if (context?.previous) queryClient.setQueryData(queryKeys.settings, context.previous);
+    },
     onSuccess: (settings) => {
-      queryClient.setQueryData(settingsKeys.all, settings);
+      queryClient.setQueryData(queryKeys.settings, settings);
     },
   });
 }

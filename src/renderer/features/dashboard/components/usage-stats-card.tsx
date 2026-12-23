@@ -7,7 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@renderer/components/ui/card';
-import { useUsageStats } from '@renderer/features/sessions/sessions-queries';
+import { useUsageStats } from '@renderer/features/system/system-queries';
 import { formatDuration } from '@renderer/lib/format';
 
 export function UsageStatsCard() {
@@ -29,8 +29,16 @@ export function UsageStatsCard() {
         ) : (
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border">
             {[
-              { label: 'Sessions', value: String(stats.data.totalSessions) },
-              { label: 'This week', value: String(stats.data.sessionsThisWeek) },
+              { label: 'Conversations', value: String(stats.data.totalConversations) },
+              { label: 'This week', value: String(stats.data.conversationsThisWeek) },
+              {
+                label: 'Practice sessions',
+                value: `${String(stats.data.completedPracticeSessions)} / ${String(stats.data.practiceSessions)}`,
+              },
+              {
+                label: 'Problems solved',
+                value: `${String(stats.data.solvedProblems)} / ${String(stats.data.savedProblems)}`,
+              },
               { label: 'Messages', value: String(stats.data.totalMessages) },
               {
                 label: 'Avg. reply time',
@@ -38,6 +46,15 @@ export function UsageStatsCard() {
                   stats.data.averageResponseMs === null
                     ? '—'
                     : formatDuration(stats.data.averageResponseMs),
+              },
+              { label: 'Knowledge entries', value: String(stats.data.knowledgeCount) },
+              {
+                label: 'Common improvements',
+                value: stats.data.commonMistakes.slice(0, 3).join(', ') || '—',
+              },
+              {
+                label: 'Top strengths',
+                value: stats.data.strengths.slice(0, 3).join(', ') || '—',
               },
             ].map((tile) => (
               <div key={tile.label} className="bg-card px-3.5 py-3">

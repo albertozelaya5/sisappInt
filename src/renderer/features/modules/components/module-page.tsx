@@ -1,4 +1,5 @@
 import { ArrowRight, MessageSquarePlus } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Header } from '@renderer/components/layout/header';
 import { Button } from '@renderer/components/ui/button';
 import {
@@ -8,8 +9,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@renderer/components/ui/card';
-import { RecentSessionsCard } from '@renderer/features/sessions/components/recent-sessions-card';
-import { useUiStore } from '@renderer/stores/ui-store';
+import { openAssistantWithDraft } from '@renderer/features/assistant/assistant-actions';
+import { RecentConversationsCard } from '@renderer/features/conversations/components/recent-conversations-card';
+import { StartPracticeButton } from '@renderer/features/interviews/components/start-practice-button';
 import { MODULES, type ModuleId } from '@shared/contracts/modules';
 import { MODULE_ICONS } from '../module-icons';
 
@@ -17,16 +19,17 @@ interface ModulePageProps {
   moduleId: Exclude<ModuleId, 'general'>;
   /** Extra guidance specific to this module, shown under the starters. */
   note?: string;
+  /** Module-specific sections rendered below the shared ones. */
+  children?: ReactNode;
 }
 
 /**
  * Shared layout for every practice module: what it does, one-click starters that
- * prefill the assistant, and the module's own session history.
+ * prefill the assistant, and the module's own conversation history.
  */
-export function ModulePage({ moduleId, note }: ModulePageProps) {
+export function ModulePage({ moduleId, note, children }: ModulePageProps) {
   const module = MODULES[moduleId];
   const Icon = MODULE_ICONS[moduleId];
-  const openAssistantWithDraft = useUiStore((state) => state.openAssistantWithDraft);
 
   return (
     <>
@@ -35,13 +38,16 @@ export function ModulePage({ moduleId, note }: ModulePageProps) {
         title={module.label}
         description={module.summary}
         actions={
-          <Button
-            onClick={() => {
-              openAssistantWithDraft(moduleId, '');
-            }}
-          >
-            <MessageSquarePlus aria-hidden /> New session
-          </Button>
+          <>
+            <StartPracticeButton module={moduleId} />
+            <Button
+              onClick={() => {
+                openAssistantWithDraft(moduleId, '');
+              }}
+            >
+              <MessageSquarePlus aria-hidden /> New conversation
+            </Button>
+          </>
         }
       />
 
@@ -77,14 +83,14 @@ export function ModulePage({ moduleId, note }: ModulePageProps) {
           </CardContent>
         </Card>
 
-        <RecentSessionsCard
-          title="Sessions in this module"
+        <RecentConversationsCard
+          title="Conversations in this module"
           module={moduleId}
           limit={6}
           viewAllHref={`/history?module=${moduleId}`}
           empty={{
             icon: Icon,
-            title: 'No sessions yet',
+            title: 'No conversations yet',
             description: 'Your conversations in this module will appear here.',
             action: (
               <Button
@@ -100,6 +106,8 @@ export function ModulePage({ moduleId, note }: ModulePageProps) {
           }}
         />
       </div>
+
+      {children && <div className="mt-5 grid gap-5">{children}</div>}
     </>
   );
 }

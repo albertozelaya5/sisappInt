@@ -1,9 +1,14 @@
-import { Check, Copy } from 'lucide-react';
 import { Highlight, type PrismTheme } from 'prism-react-renderer';
-import { useEffect, useState } from 'react';
 import { cn } from '@renderer/lib/utils';
-import { Button } from './ui/button';
-import { Tooltip } from './ui/tooltip';
+import { useAppPreferencesStore } from '@renderer/stores/app-preferences-store';
+import type { AppPreferences } from '@shared/contracts/app-preferences';
+import { CopyButton } from './copy-button';
+
+const CODE_FONT_CLASSES: Record<AppPreferences['codeFontSize'], string> = {
+  sm: 'text-xs',
+  md: 'text-[13px]',
+  lg: 'text-[15px]',
+};
 
 /** Colors come from CSS variables, so code follows the light/dark theme automatically. */
 const theme: PrismTheme = {
@@ -70,31 +75,15 @@ interface CodeBlockProps {
 }
 
 export function CodeBlock({ code, language, showLineNumbers, className }: CodeBlockProps) {
-  const [copied, setCopied] = useState(false);
   const normalized = (language ?? '').toLowerCase();
   const prismLanguage = LANGUAGE_ALIASES[normalized] ?? (normalized || 'text');
   const label = LANGUAGE_LABELS[prismLanguage] ?? (normalized || 'Text');
   const source = code.replace(/\n$/, '');
-  const lineNumbers = showLineNumbers ?? source.split('\n').length > 4;
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => {
-      setCopied(false);
-    }, 1500);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [copied]);
-
-  const copy = () => {
-    navigator.clipboard.writeText(source).then(
-      () => {
-        setCopied(true);
-      },
-      () => undefined,
-    );
-  };
+  const lineNumberMode = useAppPreferencesStore((state) => state.lineNumbers);
+  const fontSize = useAppPreferencesStore((state) => state.codeFontSize);
+  const lineNumbers =
+    showLineNumbers ??
+    (lineNumberMode === 'auto' ? source.split('\n').length > 4 : lineNumberMode === 'always');
 
   return (
     <div className={cn('group/code overflow-hidden rounded-lg border bg-code', className)}>
@@ -102,21 +91,16 @@ export function CodeBlock({ code, language, showLineNumbers, className }: CodeBl
         <span className="font-mono text-[11px] tracking-wide text-muted-foreground uppercase">
           {label}
         </span>
-        <Tooltip content={copied ? 'Copied' : 'Copy code'}>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-6"
-            onClick={copy}
-            aria-label={copied ? 'Copied' : 'Copy code'}
-          >
-            {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-          </Button>
-        </Tooltip>
+        <CopyButton text={source} label="Copy code" />
       </div>
       <Highlight theme={theme} code={source} language={prismLanguage}>
         {({ tokens, getLineProps, getTokenProps }) => (
-          <pre className="overflow-x-auto py-3 font-mono text-[13px] leading-relaxed">
+          <pre
+            className={cn(
+              'overflow-x-auto py-3 font-mono leading-relaxed',
+              CODE_FONT_CLASSES[fontSize],
+            )}
+          >
             <code className="grid min-w-max">
               {tokens.map((line, lineIndex) => (
                 <span key={lineIndex} {...getLineProps({ line })} className="flex px-3">

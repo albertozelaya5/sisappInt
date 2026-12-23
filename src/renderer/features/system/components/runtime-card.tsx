@@ -17,7 +17,7 @@ export function RuntimeCard() {
     <Card>
       <CardHeader>
         <div>
-          <CardTitle>About Interview Copilot</CardTitle>
+          <CardTitle>About sisappInt</CardTitle>
           <CardDescription>Versions reported by the main process.</CardDescription>
         </div>
         {data && <Badge variant="outline">{data.isPackaged ? 'Production' : 'Development'}</Badge>}

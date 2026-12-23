@@ -4,6 +4,7 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@renderer/lib/utils';
 import { CodeBlock } from './code-block';
+import { CopyButton } from './copy-button';
 
 function textOf(node: ReactNode): string {
   if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -71,10 +72,26 @@ export const ChatMessage = memo(function ChatMessage({
   pending = false,
   className,
 }: ChatMessageProps) {
+  // Hidden until hover so the transcript stays clean; always reachable with the keyboard.
+  const copyButton = pending ? null : (
+    <CopyButton
+      text={content}
+      label="Copy message"
+      className="opacity-0 transition-opacity group-hover/message:opacity-100 focus-visible:opacity-100"
+    />
+  );
+
   if (role === 'user') {
     return (
-      <div className={cn('flex justify-end motion-safe:animate-fade-in-up', className)}>
+      <div
+        className={cn(
+          'group/message flex flex-col items-end gap-1 motion-safe:animate-fade-in-up',
+          className,
+        )}
+      >
+        {/* no-drag: text inside a window drag region can't be selected. */}
         <div
+          data-no-drag
           className={cn(
             'max-w-[85%] min-w-0 rounded-2xl rounded-br-md bg-secondary px-3.5 py-2 text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-wrap text-secondary-foreground',
             pending && 'opacity-70',
@@ -82,12 +99,13 @@ export const ChatMessage = memo(function ChatMessage({
         >
           {content}
         </div>
+        {copyButton}
       </div>
     );
   }
 
   return (
-    <div className={cn('flex gap-3 motion-safe:animate-fade-in-up', className)}>
+    <div className={cn('group/message flex gap-3 motion-safe:animate-fade-in-up', className)}>
       <span
         aria-hidden
         className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md bg-primary/15 text-primary"
@@ -95,12 +113,15 @@ export const ChatMessage = memo(function ChatMessage({
         <Sparkles className="size-3.5" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-sm leading-relaxed break-words">
+        <div data-no-drag className="text-sm leading-relaxed break-words">
           <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
             {content}
           </Markdown>
         </div>
-        {meta && <p className="mt-1.5 text-xs text-muted-foreground">{meta}</p>}
+        <div className="mt-1 flex items-center gap-2">
+          {copyButton}
+          {meta && <p className="text-xs text-muted-foreground">{meta}</p>}
+        </div>
       </div>
     </div>
   );

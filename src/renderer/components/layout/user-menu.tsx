@@ -121,7 +121,7 @@ export function UserMenu({ collapsed }: { collapsed: boolean }) {
           </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void navigate('/settings?tab=about')}>
-            <Info /> About Interview Copilot
+            <Info /> About sisappInt
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

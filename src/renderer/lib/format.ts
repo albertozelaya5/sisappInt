@@ -36,6 +36,16 @@ export function formatDuration(ms: number): string {
   return seconds < 60 ? `${seconds.toFixed(1)} s` : `${String(Math.round(seconds / 60))} min`;
 }
 
+/** 75 → "01:15", 3725 → "1:02:05". */
+export function formatElapsed(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  const mmss = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  return h > 0 ? `${String(h)}:${mmss}` : mmss;
+}
+
 export function formatModel(model: string | null): string {
   if (!model) return '';
   const match = /claude-(\w+)-([\d-]+)/.exec(model);

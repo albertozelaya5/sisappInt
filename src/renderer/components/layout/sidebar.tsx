@@ -2,7 +2,7 @@ import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { NAV_GROUPS, SETTINGS_NAV_ITEM } from '@renderer/app/navigation';
 import { Button } from '@renderer/components/ui/button';
 import { Tooltip } from '@renderer/components/ui/tooltip';
-import { useUsageStats } from '@renderer/features/sessions/sessions-queries';
+import { useUsageStats } from '@renderer/features/system/system-queries';
 import { cn } from '@renderer/lib/utils';
 import { useUiStore } from '@renderer/stores/ui-store';
 import { MODULES, PRACTICE_MODULE_IDS } from '@shared/contracts/modules';
@@ -16,7 +16,7 @@ export function Sidebar() {
 
   const countFor = (path: string) => {
     const id = PRACTICE_MODULE_IDS.find((moduleId) => MODULES[moduleId].path === path);
-    return id ? stats.data?.sessionsByModule[id] : undefined;
+    return id ? stats.data?.conversationsByModule[id] : undefined;
   };
 
   return (
@@ -34,12 +34,10 @@ export function Sidebar() {
           aria-hidden
           className="grid size-6 shrink-0 place-items-center rounded-md bg-primary text-[10px] font-bold text-primary-foreground"
         >
-          IC
+          SA
         </span>
         {!collapsed && (
-          <span className="truncate text-[13px] font-semibold tracking-tight">
-            Interview Copilot
-          </span>
+          <span className="truncate text-[13px] font-semibold tracking-tight">sisappInt</span>
         )}
       </div>
 

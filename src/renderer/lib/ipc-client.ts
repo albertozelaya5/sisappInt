@@ -31,5 +31,6 @@ export function getErrorMessage(error: unknown): string {
   if (error instanceof IpcClientError && error.issues.length > 0) {
     return `${error.message} ${error.issues.join(' · ')}`;
   }
+  if (typeof error === 'string') return error;
   return error instanceof Error ? error.message : 'Unknown error';
 }

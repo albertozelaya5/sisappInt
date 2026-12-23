@@ -1,73 +1,83 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useEffect } from 'react';
+import { useConversation } from '@renderer/features/conversations/conversations-queries';
 import { useActiveProvider } from '@renderer/features/providers/providers-queries';
-import {
-  sessionKeys,
-  statsKeys,
-  useSessionDetail,
-} from '@renderer/features/sessions/sessions-queries';
 import { invoke, IpcClientError } from '@renderer/lib/ipc-client';
-import { useUiStore } from '@renderer/stores/ui-store';
+import { invalidationGroups } from '@renderer/lib/query-keys';
+import { useAppPreferencesStore } from '@renderer/stores/app-preferences-store';
+import { useInterviewSessionStore } from '@renderer/stores/interview-session-store';
+import type { SendMessageInput } from '@shared/contracts/conversations';
 import type { ModuleId } from '@shared/contracts/modules';
-import type { SendMessageInput } from '@shared/contracts/sessions';
 
 /**
  * Everything the assistant panel needs for one module: the active conversation,
  * sending (with an optimistic pending bubble), errors and the composer text.
  */
 export function useAssistantChat(module: ModuleId) {
-  const queryClient = useQueryClient();
-  const sessionId = useUiStore((state) => state.activeSessionByModule[module]);
-  const input = useUiStore((state) => state.composerByModule[module] ?? '');
-  const setActiveSession = useUiStore((state) => state.setActiveSession);
-  const setComposerText = useUiStore((state) => state.setComposerText);
+  const conversationId = useInterviewSessionStore(
+    (state) => state.activeConversationByModule[module],
+  );
+  const input = useInterviewSessionStore((state) => state.composerByModule[module] ?? '');
+  const interviewSessionId = useInterviewSessionStore((state) => state.activeInterviewSessionId);
+  const setActiveConversation = useInterviewSessionStore((state) => state.setActiveConversation);
+  const setComposerText = useInterviewSessionStore((state) => state.setComposerText);
 
-  const session = useSessionDetail(sessionId);
+  const conversation = useConversation(conversationId);
   const activeProvider = useActiveProvider();
 
   const send = useMutation({
     mutationFn: (payload: SendMessageInput) => invoke('assistant:send', payload),
+    // The panel shows send errors inline with a retry button.
+    meta: { invalidates: invalidationGroups.conversations, errorMessage: false },
     onSuccess: (result) => {
-      setActiveSession(module, result.session.id);
-      void queryClient.invalidateQueries({ queryKey: sessionKeys.all });
-      void queryClient.invalidateQueries({ queryKey: statsKeys.all });
+      setActiveConversation(module, result.conversation.id);
     },
     onError: (_error, payload) => {
       // Give the text back so nothing the user typed is lost.
-      const current = useUiStore.getState().composerByModule[module] ?? '';
+      const current = useInterviewSessionStore.getState().composerByModule[module] ?? '';
       if (!current.trim()) setComposerText(module, payload.content);
     },
   });
 
-  // A session deleted elsewhere (e.g. from History) falls back to a new chat.
-  useEffect(() => {
-    if (session.error instanceof IpcClientError && session.error.code === 'NOT_FOUND') {
-      setActiveSession(module, null);
-    }
-  }, [session.error, module, setActiveSession]);
+  const coachingDepth = useAppPreferencesStore((state) => state.aiCoachingDepth);
+  const coachingLength = useAppPreferencesStore((state) => state.aiCoachingLength);
 
-  const setInput = (text: string) => {
-    setComposerText(module, text);
-  };
+  // A conversation deleted elsewhere (e.g. from History) falls back to a new chat.
+  useEffect(() => {
+    if (conversation.error instanceof IpcClientError && conversation.error.code === 'NOT_FOUND') {
+      setActiveConversation(module, null);
+    }
+  }, [conversation.error, module, setActiveConversation]);
 
   const submit = () => {
     const content = input.trim();
-    if (!content || send.isPending || !activeProvider.isReady) return;
+    const provider = activeProvider.provider;
+    if (!content || send.isPending || !activeProvider.isReady || !provider) return;
     setComposerText(module, '');
-    send.mutate({ module, content, ...(sessionId ? { sessionId } : {}) });
+    send.mutate({
+      module,
+      content,
+      providerId: provider.id,
+      coachDepth: coachingDepth,
+      coachLength: coachingLength,
+      ...(conversationId ? { conversationId } : {}),
+      ...(!conversationId && interviewSessionId ? { interviewSessionId } : {}),
+    });
   };
 
   const startNewChat = () => {
-    setActiveSession(module, null);
+    setActiveConversation(module, null);
     send.reset();
   };
 
   return {
-    sessionId,
-    session,
-    messages: session.data?.messages ?? [],
+    conversationId,
+    conversation,
+    messages: conversation.data?.messages ?? [],
     input,
-    setInput,
+    setInput: (text: string) => {
+      setComposerText(module, text);
+    },
     submit,
     startNewChat,
     pendingText: send.isPending ? send.variables.content : null,

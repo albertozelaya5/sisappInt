@@ -9,13 +9,13 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
 const config: ForgeConfig = {
   packagerConfig: {
-    name: 'Interview Copilot',
-    executableName: 'interview-copilot',
+    name: 'sisappInt',
+    executableName: 'sisappInt',
     asar: true,
   },
   rebuildConfig: {},
   makers: [
-    new MakerSquirrel({ name: 'interview_copilot' }),
+    new MakerSquirrel({ name: 'sisappInt' }),
     new MakerZIP({}, ['darwin']),
     new MakerRpm({}),
     new MakerDeb({}),

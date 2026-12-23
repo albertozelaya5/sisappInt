@@ -36,7 +36,7 @@ const CSP = {
 function contentSecurityPolicy(isDev: boolean): Plugin {
   const policy = (isDev ? CSP.development : CSP.production).join('; ');
   return {
-    name: 'interview-copilot:csp',
+    name: 'sisappInt:csp',
     transformIndexHtml: () => [
       {
         tag: 'meta',

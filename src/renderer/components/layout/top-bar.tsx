@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router';
 import { navItemForPath } from '@renderer/app/navigation';
 import { Button } from '@renderer/components/ui/button';
 import { Tooltip } from '@renderer/components/ui/tooltip';
+import { ActiveSessionIndicator } from '@renderer/features/interviews/components/active-session-indicator';
 import { useActiveProvider } from '@renderer/features/providers/providers-queries';
 import { cn } from '@renderer/lib/utils';
 import { useUiStore } from '@renderer/stores/ui-store';
@@ -19,13 +20,15 @@ export function TopBar() {
   const item = navItemForPath(pathname);
   const assistantOpen = useUiStore((state) => state.assistantOpen);
   const toggleAssistant = useUiStore((state) => state.toggleAssistant);
-  const { provider, model, isPending } = useActiveProvider();
+  const { provider, model, isPending, isReady } = useActiveProvider();
 
   return (
     <div className="flex h-12 shrink-0 items-center gap-3 border-b px-5">
       <p className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-        {item?.label ?? 'Interview Copilot'}
+        {item?.label ?? 'sisappInt'}
       </p>
+
+      <ActiveSessionIndicator />
 
       {!isPending && (
         <Tooltip content={provider?.stateDetail ?? 'No AI provider selected'}>
@@ -35,9 +38,16 @@ export function TopBar() {
           >
             <span
               aria-hidden
-              className={cn('size-1.5 rounded-full', STATE_STYLES[provider?.state ?? 'error'])}
+              className={cn(
+                'size-1.5 rounded-full',
+                isReady
+                  ? STATE_STYLES.ready
+                  : STATE_STYLES[
+                      provider?.state === 'ready' ? 'signed-out' : (provider?.state ?? 'error')
+                    ],
+              )}
             />
-            {provider?.state === 'ready'
+            {provider && isReady
               ? `${provider.label.split(' (')[0] ?? ''} · ${model?.label ?? ''}`
               : 'AI not connected'}
           </Link>
